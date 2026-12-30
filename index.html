@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Appartement Ali — maquette 3D</title>
+<style>
+:root {
+  color-scheme: light;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f5f7; color: #17202a; }
+header { padding: 24px 28px 12px; }
+h1 { margin: 0 0 6px; font-size: clamp(24px, 4vw, 36px); }
+header p { margin: 0; color: #52606d; }
+.layout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 18px; padding: 12px 28px 28px; }
+.viewer { position: relative; min-width: 0; overflow: hidden; border-radius: 18px; background: linear-gradient(145deg, #e8eef3, #f8fafb); box-shadow: 0 12px 32px rgba(23, 32, 42, 0.12); }
+canvas { display: block; width: 100%; height: min(72vh, 720px); min-height: 420px; cursor: grab; touch-action: none; }
+canvas:active { cursor: grabbing; }
+.toolbar { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; pointer-events: none; }
+.toolbar > * { pointer-events: auto; }
+button { border: 1px solid rgba(23, 32, 42, 0.14); border-radius: 9px; padding: 8px 11px; background: rgba(255, 255, 255, 0.92); color: #17202a; font: inherit; font-size: 13px; cursor: pointer; }
+button:hover { background: #fff; }
+button.active { background: #17202a; color: #fff; border-color: #17202a; }
+.slider { display: inline-flex; align-items: center; gap: 7px; border-radius: 9px; padding: 7px 10px; background: rgba(255, 255, 255, 0.92); font-size: 13px; }
+.slider input { width: 100px; accent-color: #17202a; }
+.slider output { min-width: 42px; color: #52606d; }
+.hint { position: absolute; right: 12px; bottom: 10px; padding: 6px 9px; border-radius: 8px; background: rgba(255, 255, 255, 0.82); color: #52606d; font-size: 12px; pointer-events: none; }
+.panel { align-self: start; padding: 18px; border-radius: 18px; background: #fff; box-shadow: 0 12px 32px rgba(23, 32, 42, 0.08); }
+.panel h2 { margin: 0 0 12px; font-size: 16px; }
+.panel h2:not(:first-child) { margin-top: 22px; }
+.legend { display: grid; gap: 8px; }
+.legend-row { display: flex; align-items: center; gap: 9px; font-size: 13px; }
+.swatch { flex: 0 0 auto; width: 16px; height: 16px; border-radius: 5px; border: 1px solid rgba(23, 32, 42, 0.12); }
+.panel a { color: #175cd3; }
+.note { color: #52606d; font-size: 12px; line-height: 1.5; }
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; padding: 12px 16px 24px; }
+  header { padding: 20px 16px 10px; }
+  canvas { min-height: 360px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>Appartement Ali</h1>
+  <p>Maquette 3D simplifiée générée à partir du plan fourni.</p>
+</header>
+<main class="layout">
+  <section class="viewer" aria-label="Visualisation 3D de l'appartement">
+    <canvas id="scene"></canvas>
+    <div class="toolbar">
+      <button id="view3d" class="active" type="button">Vue 3D</button>
+      <button id="viewTop" type="button">Vue du dessus</button>
+      <button id="toggleLabels" class="active" type="button" aria-pressed="true">Labels</button>
+      <label class="slider">Murs <input id="wallHeight" type="range" min="0" max="2.7" step="0.1" value="1.2"> <output id="wallHeightValue">1,2 m</output></label>
+    </div>
+    <div class="hint">Glisser pour tourner · molette pour zoomer</div>
+  </section>
+  <aside class="panel">
+    <h2>Pièces</h2>
+    <div id="legend" class="legend"></div>
+    <h2>Fichiers</h2>
+    <p><a href="model/appartement-ali.obj" download>Modèle OBJ</a><br><a href="model/appartement-ali.mtl" download>Matériaux MTL</a></p>
+    <p class="note">Dimensions approximatives lues sur le plan. Maquette indicative, non contractuelle. La hauteur des murs est réglable pour faciliter la visualisation.</p>
+  </aside>
+</main>
+<script>
+const DATA = {"wallHeight": 2.7, "colors": {"base": "#b8b8b2", "salon": "#d9ad7a", "cuisine": "#e6dbc2", "sam": "#e6cc99", "entree": "#c7c7c7", "escalier": "#a6a6a6", "sdb": "#9ed1e0", "wc": "#b2e0e0", "local": "#d1d1d1", "couloir": "#e0ccb2", "chambre2": "#b8d6ad", "chambre3": "#d1b8e0", "parents": "#adc7e6", "murs": "#f0f0eb", "vitres": "#73b2e6"}, "rooms": [{"name": "Salon", "label": "Salon · 17 m²", "material": "salon", "center": [2.2775, 1.85, 0.08], "color": "#d9ad7a"}, {"name": "Cuisine", "label": "Cuisine · 9 m²", "material": "cuisine", "center": [5.805, 1.85, 0.08], "color": "#e6dbc2"}, {"name": "SAM", "label": "SAM · 10,8 m²", "material": "sam", "center": [2.16, 4.95, 0.08], "color": "#e6cc99"}, {"name": "Entree", "label": "Entrée · 4,1 m²", "material": "entree", "center": [5.375, 4.95, 0.08], "color": "#c7c7c7"}, {"name": "Escalier", "label": "Escalier", "material": "escalier", "center": [6.625, 6.5, 0.08], "color": "#a6a6a6"}, {"name": "SDB", "label": "SDB · 6,1 m²", "material": "sdb", "center": [1.6, 7.15, 0.08], "color": "#9ed1e0"}, {"name": "WC", "label": "WC · 1,3 m²", "material": "wc", "center": [5.735, 6.9, 0.08], "color": "#b2e0e0"}, {"name": "Local", "label": "Local · 1,6 m²", "material": "local", "center": [4.915, 7.311, 0.08], "color": "#d1d1d1"}, {"name": "Couloir", "label": "Couloir · 5,3 m²", "material": "couloir", "center": [4.0275, 8.7, 0.08], "color": "#e0ccb2"}, {"name": "Chambre 2", "label": "Chambre 2 · 9,6 m²", "material": "chambre2", "center": [1.75, 9.469999999999999, 0.08], "color": "#b8d6ad"}, {"name": "Chambre 3", "label": "Chambre 3 · 12 m²", "material": "chambre3", "center": [5.805, 11.7, 0.08], "color": "#d1b8e0"}, {"name": "Chambre parents", "label": "Chambre parents · 13,2 m²", "material": "parents", "center": [2.2775, 12.649999999999999, 0.08], "color": "#adc7e6"}], "parts": [{"name": "Fondation", "material": "base", "box": [0.0, 0.0, -0.18, 7.055, 14.1, -0.12]}, {"name": "Salon", "material": "salon", "box": [0.0, 0.0, -0.12, 4.555, 3.7, 0.0]}, {"name": "Cuisine", "material": "cuisine", "box": [4.555, 0.0, -0.12, 7.055, 3.7, 0.0]}, {"name": "SAM", "material": "sam", "box": [0.0, 3.7, -0.12, 4.32, 6.2, 0.0]}, {"name": "Entree", "material": "entree", "box": [4.555, 3.7, -0.12, 6.195, 6.2, 0.0]}, {"name": "Escalier", "material": "escalier", "box": [6.195, 3.7, -0.12, 7.055, 9.3, 0.0]}, {"name": "SDB", "material": "sdb", "box": [0.0, 6.2, -0.12, 3.2, 8.1, 0.0]}, {"name": "WC", "material": "wc", "box": [5.275, 6.2, -0.12, 6.195, 7.6, 0.0]}, {"name": "Local", "material": "local", "box": [4.555, 6.2, -0.12, 5.275, 8.422, 0.0]}, {"name": "Couloir", "material": "couloir", "box": [3.5, 6.2, -0.12, 4.555, 11.2, 0.0]}, {"name": "Chambre 2", "material": "chambre2", "box": [0.0, 8.1, -0.12, 3.5, 10.84, 0.0]}, {"name": "Chambre 3", "material": "chambre3", "box": [4.555, 9.3, -0.12, 7.055, 14.1, 0.0]}, {"name": "Chambre parents", "material": "parents", "box": [0.0, 11.2, -0.12, 4.555, 14.1, 0.0]}, {"name": "Mur 1", "material": "murs", "box": [0.0, -0.06, 0.0, 7.055, 0.06, 2.7]}, {"name": "Mur 2", "material": "murs", "box": [0.0, 3.64, 0.0, 1.5, 3.7600000000000002, 2.7]}, {"name": "Mur 3", "material": "murs", "box": [3.1, 3.64, 0.0, 4.8, 3.7600000000000002, 2.7]}, {"name": "Mur 4", "material": "murs", "box": [5.7, 3.64, 0.0, 7.055, 3.7600000000000002, 2.7]}, {"name": "Mur 5", "material": "murs", "box": [0.0, 6.140000000000001, 0.0, 1.0, 6.26, 2.7]}, {"name": "Mur 6", "material": "murs", "box": [1.9, 6.140000000000001, 0.0, 5.35, 6.26, 2.7]}, {"name": "Mur 7", "material": "murs", "box": [5.275, 7.54, 0.0, 6.195, 7.659999999999999, 2.7]}, {"name": "Mur 8", "material": "murs", "box": [0.0, 8.04, 0.0, 1.2, 8.16, 2.7]}, {"name": "Mur 9", "material": "murs", "box": [2.1, 8.04, 0.0, 3.5, 8.16, 2.7]}, {"name": "Mur 10", "material": "murs", "box": [4.555, 8.362, 0.0, 5.275, 8.482000000000001, 2.7]}, {"name": "Mur 11", "material": "murs", "box": [4.555, 9.24, 0.0, 6.3, 9.360000000000001, 2.7]}, {"name": "Mur 12", "material": "murs", "box": [7.0, 9.24, 0.0, 7.055, 9.360000000000001, 2.7]}, {"name": "Mur 13", "material": "murs", "box": [0.0, 10.78, 0.0, 3.5, 10.9, 2.7]}, {"name": "Mur 14", "material": "murs", "box": [0.0, 11.139999999999999, 0.0, 3.6, 11.26, 2.7]}, {"name": "Mur 15", "material": "murs", "box": [4.5, 11.139999999999999, 0.0, 4.555, 11.26, 2.7]}, {"name": "Mur 16", "material": "murs", "box": [0.0, 14.04, 0.0, 7.055, 14.16, 2.7]}, {"name": "Mur 17", "material": "murs", "box": [-0.06, 0.0, 0.0, 0.06, 10.84, 2.7]}, {"name": "Mur 18", "material": "murs", "box": [-0.06, 11.2, 0.0, 0.06, 14.1, 2.7]}, {"name": "Mur 19", "material": "murs", "box": [3.14, 6.2, 0.0, 3.2600000000000002, 8.1, 2.7]}, {"name": "Mur 20", "material": "murs", "box": [3.44, 6.2, 0.0, 3.56, 9.0, 2.7]}, {"name": "Mur 21", "material": "murs", "box": [3.44, 9.9, 0.0, 3.56, 11.2, 2.7]}, {"name": "Mur 22", "material": "murs", "box": [4.260000000000001, 3.7, 0.0, 4.38, 6.2, 2.7]}, {"name": "Mur 23", "material": "murs", "box": [4.495, 0.0, 0.0, 4.614999999999999, 10.0, 2.7]}, {"name": "Mur 24", "material": "murs", "box": [4.495, 10.9, 0.0, 4.614999999999999, 14.1, 2.7]}, {"name": "Mur 25", "material": "murs", "box": [5.215000000000001, 6.2, 0.0, 5.335, 8.422, 2.7]}, {"name": "Mur 26", "material": "murs", "box": [6.135000000000001, 3.7, 0.0, 6.255, 7.6, 2.7]}, {"name": "Mur 27", "material": "murs", "box": [6.995, 0.0, 0.0, 7.114999999999999, 3.7, 2.7]}, {"name": "Mur 28", "material": "murs", "box": [6.995, 9.3, 0.0, 7.114999999999999, 14.1, 2.7]}, {"name": "Fenetre 1", "material": "vitres", "box": [1.0, -0.025, 1.0, 3.9, 0.025, 2.1]}, {"name": "Fenetre 2", "material": "vitres", "box": [5.0, -0.025, 1.0, 6.02, 0.025, 2.1]}, {"name": "Fenetre 3", "material": "vitres", "box": [1.0, 14.075, 1.0, 2.0, 14.125, 2.1]}, {"name": "Fenetre 4", "material": "vitres", "box": [-0.025, 4.2, 1.0, 0.025, 5.7, 2.1]}, {"name": "Fenetre 5", "material": "vitres", "box": [-0.025, 8.8, 1.0, 0.025, 10.2, 2.1]}, {"name": "Fenetre 6", "material": "vitres", "box": [7.029999999999999, 10.5, 1.0, 7.08, 12.8, 2.1]}, {"name": "Marche 1", "material": "escalier", "box": [6.195, 3.7, 0.0, 7.055, 4.1000000000000005, 0.18]}, {"name": "Marche 2", "material": "escalier", "box": [6.195, 4.1000000000000005, 0.0, 7.055, 4.5, 0.36]}, {"name": "Marche 3", "material": "escalier", "box": [6.195, 4.5, 0.0, 7.055, 4.9, 0.54]}, {"name": "Marche 4", "material": "escalier", "box": [6.195, 4.9, 0.0, 7.055, 5.300000000000001, 0.72]}, {"name": "Marche 5", "material": "escalier", "box": [6.195, 5.300000000000001, 0.0, 7.055, 5.7, 0.8999999999999999]}, {"name": "Marche 6", "material": "escalier", "box": [6.195, 5.7, 0.0, 7.055, 6.1000000000000005, 1.08]}, {"name": "Marche 7", "material": "escalier", "box": [6.195, 6.1000000000000005, 0.0, 7.055, 6.5, 1.26]}, {"name": "Marche 8", "material": "escalier", "box": [6.195, 6.5, 0.0, 7.055, 6.9, 1.44]}, {"name": "Marche 9", "material": "escalier", "box": [6.195, 6.9, 0.0, 7.055, 7.300000000000001, 1.6199999999999999]}, {"name": "Marche 10", "material": "escalier", "box": [6.195, 7.300000000000001, 0.0, 7.055, 7.7, 1.7999999999999998]}, {"name": "Marche 11", "material": "escalier", "box": [6.195, 7.7, 0.0, 7.055, 8.100000000000001, 1.98]}, {"name": "Marche 12", "material": "escalier", "box": [6.195, 8.100000000000001, 0.0, 7.055, 8.5, 2.16]}, {"name": "Marche 13", "material": "escalier", "box": [6.195, 8.5, 0.0, 7.055, 8.9, 2.34]}, {"name": "Marche 14", "material": "escalier", "box": [6.195, 8.9, 0.0, 7.055, 9.3, 2.52]}]};
+const canvas = document.getElementById('scene');
+const ctx = canvas.getContext('2d');
+const state = {
+  yaw: Math.PI * 0.25,
+  pitch: Math.PI / 5,
+  zoom: 1,
+  labels: true,
+  wallHeight: 1.2
+};
+const target = [3.5275, 7.05, 0.8];
+const baseFaces = [
+  [0, 3, 2, 1],
+  [4, 5, 6, 7],
+  [0, 1, 5, 4],
+  [1, 2, 6, 5],
+  [2, 3, 7, 6],
+  [3, 0, 4, 7]
+];
+let width = 0;
+let height = 0;
+let dpr = 1;
+let frame = 0;
+let drag = null;
+
+function resize() {
+  const rect = canvas.getBoundingClientRect();
+  dpr = window.devicePixelRatio || 1;
+  width = rect.width;
+  height = rect.height;
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+}
+
+function requestRender() {
+  if (frame) return;
+  frame = requestAnimationFrame(() => {
+    frame = 0;
+    render();
+  });
+}
+
+function project(point) {
+  const x = point[0] - target[0];
+  const y = point[1] - target[1];
+  const z = point[2] - target[2];
+  const cosYaw = Math.cos(state.yaw);
+  const sinYaw = Math.sin(state.yaw);
+  const cosPitch = Math.cos(state.pitch);
+  const sinPitch = Math.sin(state.pitch);
+  const rx = cosYaw * x - sinYaw * y;
+  const ry = sinYaw * x + cosYaw * y;
+  const scale = Math.min(width / 8.5, height / 16.5) * state.zoom;
+  return {
+    x: width / 2 + rx * scale,
+    y: height / 2 + (-ry * sinPitch - z * cosPitch) * scale,
+    depth: ry * cosPitch + z * sinPitch
+  };
+}
+
+function normalOf(vertices) {
+  const a = vertices[0];
+  const b = vertices[1];
+  const c = vertices[2];
+  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const n = [
+    u[1] * v[2] - u[2] * v[1],
+    u[2] * v[0] - u[0] * v[2],
+    u[0] * v[1] - u[1] * v[0]
+  ];
+  const length = Math.hypot(...n) || 1;
+  return n.map(value => value / length);
+}
+
+function shade(hex, factor) {
+  const value = parseInt(hex.slice(1), 16);
+  const r = (value >> 16) & 255;
+  const g = (value >> 8) & 255;
+  const b = value & 255;
+  const clamp = channel => Math.max(0, Math.min(255, Math.round(channel * factor)));
+  return `rgb(${clamp(r)}, ${clamp(g)}, ${clamp(b)})`;
+}
+
+function partFaces(part) {
+  let [x0, y0, z0, x1, y1, z1] = part.box;
+  if (part.material === 'murs' || part.material === 'vitres') {
+    const ratio = state.wallHeight / DATA.wallHeight;
+    z0 *= ratio;
+    z1 *= ratio;
+    if (z1 - z0 < 0.01) return [];
+  }
+  const vertices = [
+    [x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0],
+    [x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]
+  ];
+  return baseFaces.map(indices => ({
+    vertices: indices.map(index => vertices[index]),
+    material: part.material
+  }));
+}
+
+function render() {
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+  const view = [
+    Math.sin(state.yaw) * Math.cos(state.pitch),
+    Math.cos(state.yaw) * Math.cos(state.pitch),
+    Math.sin(state.pitch)
+  ];
+  const light = [-0.35, -0.45, 0.82];
+  const lightLength = Math.hypot(...light);
+  const faces = [];
+  for (const part of DATA.parts) {
+    for (const face of partFaces(part)) {
+      const normal = normalOf(face.vertices);
+      const facing = normal[0] * view[0] + normal[1] * view[1] + normal[2] * view[2];
+      if (facing <= 0.0001) continue;
+      const points = face.vertices.map(project);
+      faces.push({
+        points,
+        normal,
+        material: face.material,
+        depth: points.reduce((sum, point) => sum + point.depth, 0) / points.length
+      });
+    }
+  }
+  faces.sort((a, b) => a.depth - b.depth);
+  for (const face of faces) {
+    const illumination = Math.max(0, face.normal[0] * light[0] + face.normal[1] * light[1] + face.normal[2] * light[2]) / lightLength;
+    const factor = 0.62 + 0.38 * illumination;
+    const color = DATA.colors[face.material] || '#cccccc';
+    ctx.beginPath();
+    ctx.moveTo(face.points[0].x, face.points[0].y);
+    for (const point of face.points.slice(1)) ctx.lineTo(point.x, point.y);
+    ctx.closePath();
+    ctx.fillStyle = shade(color, factor);
+    ctx.fill();
+    ctx.strokeStyle = shade(color, factor * 0.82);
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+  }
+  if (state.labels) {
+    const labels = DATA.rooms.map(room => ({ room, point: project(room.center) }));
+    labels.sort((a, b) => a.point.depth - b.point.depth);
+    ctx.font = '600 12px Inter, ui-sans-serif, system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    for (const { room, point } of labels) {
+      const textWidth = ctx.measureText(room.label).width;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.84)';
+      ctx.fillRect(point.x - 5, point.y - 11, textWidth + 10, 22);
+      ctx.fillStyle = '#17202a';
+      ctx.fillText(room.label, point.x, point.y);
+    }
+  }
+}
+
+const legend = document.getElementById('legend');
+for (const room of DATA.rooms) {
+  const row = document.createElement('div');
+  row.className = 'legend-row';
+  const swatch = document.createElement('span');
+  swatch.className = 'swatch';
+  swatch.style.background = room.color;
+  const label = document.createElement('span');
+  label.textContent = room.label;
+  row.append(swatch, label);
+  legend.append(row);
+}
+
+const view3d = document.getElementById('view3d');
+const viewTop = document.getElementById('viewTop');
+view3d.addEventListener('click', () => {
+  state.yaw = Math.PI * 0.25;
+  state.pitch = Math.PI / 5;
+  state.zoom = 1;
+  view3d.classList.add('active');
+  viewTop.classList.remove('active');
+  requestRender();
+});
+viewTop.addEventListener('click', () => {
+  state.yaw = 0;
+  state.pitch = Math.PI / 2;
+  state.zoom = 1;
+  viewTop.classList.add('active');
+  view3d.classList.remove('active');
+  requestRender();
+});
+
+const toggleLabels = document.getElementById('toggleLabels');
+toggleLabels.addEventListener('click', () => {
+  state.labels = !state.labels;
+  toggleLabels.classList.toggle('active', state.labels);
+  toggleLabels.setAttribute('aria-pressed', String(state.labels));
+  requestRender();
+});
+
+const wallHeight = document.getElementById('wallHeight');
+const wallHeightValue = document.getElementById('wallHeightValue');
+wallHeight.addEventListener('input', () => {
+  state.wallHeight = Number(wallHeight.value);
+  wallHeightValue.value = `${state.wallHeight.toFixed(1).replace('.', ',')} m`;
+  requestRender();
+});
+
+canvas.addEventListener('pointerdown', event => {
+  drag = { x: event.clientX, y: event.clientY, yaw: state.yaw, pitch: state.pitch };
+  canvas.setPointerCapture(event.pointerId);
+});
+canvas.addEventListener('pointermove', event => {
+  if (!drag) return;
+  state.yaw = drag.yaw + (event.clientX - drag.x) * 0.01;
+  state.pitch = Math.max(0.12, Math.min(Math.PI / 2, drag.pitch - (event.clientY - drag.y) * 0.008));
+  requestRender();
+});
+canvas.addEventListener('pointerup', () => { drag = null; });
+canvas.addEventListener('pointercancel', () => { drag = null; });
+canvas.addEventListener('wheel', event => {
+  event.preventDefault();
+  state.zoom = Math.max(0.5, Math.min(4, state.zoom * Math.exp(-event.deltaY * 0.001)));
+  requestRender();
+}, { passive: false });
+window.addEventListener('resize', () => {
+  resize();
+  requestRender();
+});
+
+resize();
+requestRender();
+</script>
+</body>
+</html>
